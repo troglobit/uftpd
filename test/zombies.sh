@@ -23,8 +23,7 @@ check_dep pgrep
 srv="$DIR/served"
 mkdir -p "$srv"
 
-# Run daemonized (no -n) so uftpd is in its own session; its SIGTERM
-# handler does killpg(), which would otherwise tear down the test harness.
+# Run daemonized (no -n), like the instance lib.sh starts.
 "$bindir/uftpd" "$srv" -o ftp=2398,tftp=0 -l err -p "$DIR/zpid" >"$DIR/zlog" 2>&1
 sleep 1
 echo "$(cat "$DIR/zpid" 2>/dev/null)" >> "$DIR/PIDs"

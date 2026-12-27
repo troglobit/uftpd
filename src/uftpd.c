@@ -45,6 +45,13 @@ static uev_t sigint_watcher;
 static uev_t sighup_watcher;
 static uev_t sigquit_watcher;
 
+/* Sessions we have forked off, to signal when we exit */
+struct session {
+	LIST_ENTRY(session) link;
+	pid_t pid;
+};
+static LIST_HEAD(, session) sessions = LIST_HEAD_INITIALIZER(sessions);
+
 
 static int version(void)
 {
@@ -84,6 +91,37 @@ static int usage(int code)
 	return code;
 }
 
+static void session_add(pid_t pid)
+{
+	struct session *s;
+
+	if (pid <= 0)
+		return;
+
+	s = malloc(sizeof(*s));
+	if (!s) {
+		WARN(errno, "Failed tracking session PID %d", pid);
+		return;
+	}
+
+	s->pid = pid;
+	LIST_INSERT_HEAD(&sessions, s, link);
+}
+
+static void session_del(pid_t pid)
+{
+	struct session *s;
+
+	LIST_FOREACH(s, &sessions, link) {
+		if (s->pid != pid)
+			continue;
+
+		LIST_REMOVE(s, link);
+		free(s);
+		return;
+	}
+}
+
 /*
  * SIGCHLD: one of our children has died
  */
@@ -95,6 +133,8 @@ static void sigchld_cb(uev_t *w, void *arg, int events)
 		pid = waitpid(0, NULL, WNOHANG);
 		if (pid <= 0)
 			break;
+
+		session_del(pid);
 
 		/* TFTP client disconnected, we can now serve TFTP again! */
 		if (pid == tftp_pid) {
@@ -117,11 +157,18 @@ static void sigchld_cb(uev_t *w, void *arg, int events)
  */
 static void sigquit_cb(uev_t *w, void *arg, int events)
 {
+	struct session *s;
+
 	INFO("Received signal %d, exiting ...", w->signo);
 
-	/* Forward signal to any children in this process group. */
-	if (killpg(getpgrp(), SIGTERM))
-		WARN(errno, "Failed signalling children");
+	/*
+	 * Forward signal to our sessions, one by one.  Our process group
+	 * may hold others than us, e.g., the script that started us.
+	 */
+	LIST_FOREACH(s, &sessions, link) {
+		if (kill(s->pid, SIGTERM))
+			WARN(errno, "Failed signalling session PID %d", s->pid);
+	}
 
 	/* Give them time to exit gracefully. */
 	while (wait(NULL) != -1)
@@ -203,7 +250,7 @@ static void ftp_cb(uev_t *w, void *arg, int events)
                 return;
         }
 
-        ftp_session(arg, client);
+        session_add(ftp_session(arg, client));
 }
 
 static void tftp_cb(uev_t *w, void *arg, int events)
@@ -226,7 +273,10 @@ static void tftp_cb(uev_t *w, void *arg, int events)
 	if (*pidp < 0) {
 		*pidp = 0;
 		uev_io_start(w);
+		return;
 	}
+
+	session_add(*pidp);
 }
 
 static int start_service(uev_ctx_t *ctx, uev_t *w, uev_cb_t *cb, sa_family_t family, int port, int type, char *desc)

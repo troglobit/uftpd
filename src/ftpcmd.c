@@ -318,6 +318,14 @@ static int do_abort(ctrl_t *ctrl)
 	return close_data_connection(ctrl);
 }
 
+/* Error or hangup on the data connection, libuEv has stopped the watcher */
+static void data_lost(ctrl_t *ctrl)
+{
+	DBG("Lost data connection to client.");
+	do_abort(ctrl);
+	send_msg(ctrl->sd, "426 TCP connection was established but then broken!\r\n");
+}
+
 static void handle_ABOR(ctrl_t *ctrl, char *arg)
 {
 	DBG("Aborting any current transfer ...");
@@ -752,8 +760,8 @@ static void do_LIST(uev_t *w, void *arg, int events)
 	ssize_t bytes;
 	char buf[BUFFER_SIZE] = { 0 };
 
-	if (UEV_ERROR == events || UEV_HUP == events) {
-		uev_io_start(w);
+	if (events & (UEV_ERROR | UEV_HUP)) {
+		data_lost(ctrl);
 		return;
 	}
 
@@ -925,9 +933,11 @@ static void do_pasv_connection(uev_t *w, void *arg, int events)
 	ctrl_t *ctrl = (ctrl_t *)arg;
 	int rc = 0;
 
-	if (UEV_ERROR == events || UEV_HUP == events) {
+	if (events & (UEV_ERROR | UEV_HUP)) {
 		DBG("error on data_listen_sd ...");
-		uev_io_start(w);
+		if (ctrl->pending != PENDING_NONE)
+			send_msg(ctrl->sd, "425 TCP connection cannot be established.\r\n");
+		do_abort(ctrl);
 		return;
 	}
 	DBG("Event on data_listen_sd ...");
@@ -1098,9 +1108,8 @@ static void do_RETR(uev_t *w, void *arg, int events)
 	size_t num;
 	char buf[BUFFER_SIZE];
 
-	if (UEV_ERROR == events || UEV_HUP == events) {
-		DBG("error on data_sd ...");
-		uev_io_start(w);
+	if (events & (UEV_ERROR | UEV_HUP)) {
+		data_lost(ctrl);
 		return;
 	}
 
@@ -1302,9 +1311,8 @@ static void do_STOR(uev_t *w, void *arg, int events)
 	size_t num;
 	char buf[BUFFER_SIZE];
 
-	if (UEV_ERROR == events || UEV_HUP == events) {
-		DBG("error on data_sd ...");
-		uev_io_start(w);
+	if (events & (UEV_ERROR | UEV_HUP)) {
+		data_lost(ctrl);
 		return;
 	}
 
@@ -1649,8 +1657,9 @@ static void read_client_command(uev_t *w, void *arg, int events)
 	ctrl_t *ctrl = (ctrl_t *)arg;
 	ftp_cmd_t *cmd;
 
-	if (UEV_ERROR == events || UEV_HUP == events) {
-		uev_io_start(w);
+	if (events & (UEV_ERROR | UEV_HUP)) {
+		DBG("Lost connection to client, exiting.");
+		uev_exit(ctrl->ctx);
 		return;
 	}
 

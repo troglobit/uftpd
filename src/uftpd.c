@@ -45,6 +45,9 @@ static uev_t sigint_watcher;
 static uev_t sighup_watcher;
 static uev_t sigquit_watcher;
 
+/* Seconds a session has to exit, when we do, before it is killed */
+#define SESSION_GRACE 3
+
 /* Sessions we have forked off, to signal when we exit */
 struct session {
 	LIST_ENTRY(session) link;
@@ -158,6 +161,7 @@ static void sigchld_cb(uev_t *w, void *arg, int events)
 static void sigquit_cb(uev_t *w, void *arg, int events)
 {
 	struct session *s;
+	int i;
 
 	INFO("Received signal %d, exiting ...", w->signo);
 
@@ -170,9 +174,26 @@ static void sigquit_cb(uev_t *w, void *arg, int events)
 			WARN(errno, "Failed signalling session PID %d", s->pid);
 	}
 
-	/* Give them time to exit gracefully. */
-	while (wait(NULL) != -1)
-		;
+	/*
+	 * Give them time to exit gracefully.  A session that is stopped,
+	 * or stuck in a system call, never sees the signal.
+	 */
+	for (i = 0; i < SESSION_GRACE * 10; i++) {
+		pid_t pid;
+
+		while ((pid = waitpid(0, NULL, WNOHANG)) > 0)
+			session_del(pid);
+
+		if (LIST_EMPTY(&sessions))
+			break;
+
+		usleep(100000);
+	}
+
+	LIST_FOREACH(s, &sessions, link) {
+		WARN(0, "Session PID %d did not exit, killing it", s->pid);
+		kill(s->pid, SIGKILL);
+	}
 
 	if (home)
 		free(home);

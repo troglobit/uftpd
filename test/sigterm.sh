@@ -8,6 +8,8 @@
 #   stalled TFTP session        the client stopped sending ACKs, without
 #                               SIGTERM the session lingers until the
 #                               inactivity timer, and the daemon with it
+#   stopped session             never sees the signal, the daemon must
+#                               give up waiting for it and kill it
 
 if [ x"${srcdir}" = x ]; then
     srcdir=.
@@ -96,5 +98,20 @@ gone "$pid" 5 || FAIL "uftpd still running, five seconds after SIGTERM"
 for s in $sessions; do
     gone "$s" 2 || FAIL "Session $s still running"
 done
+
+print "Stopping uftpd with a session that does not respond ..."
+"$bindir/uftpd" "$DIR" -o ftp=2121,tftp=0 -p "$DIR/pid2"
+sleep 1
+pid=$(cat "$DIR/pid2")
+echo "$pid" >> "$DIR/PIDs"
+hold ftp 2121
+sessions "$pid" 1 || FAIL "Expected one session"
+session=$(pgrep -P "$pid")
+echo "$session" >> "$DIR/PIDs"
+kill -STOP "$session"
+
+kill -TERM "$pid"
+gone "$pid" 10 || FAIL "uftpd still running, ten seconds after SIGTERM"
+gone "$session" 2 || FAIL "Stopped session $session still there"
 
 OK

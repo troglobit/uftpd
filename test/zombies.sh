@@ -26,12 +26,16 @@ mkdir -p "$srv"
 # Run daemonized (no -n), like the instance lib.sh starts.
 "$bindir/uftpd" "$srv" -o ftp=2398,tftp=0 -l err -p "$DIR/zpid" >"$DIR/zlog" 2>&1
 sleep 1
-echo "$(cat "$DIR/zpid" 2>/dev/null)" >> "$DIR/PIDs"
+zpid=$(cat "$DIR/zpid" 2>/dev/null)
+echo "$zpid" >> "$DIR/PIDs"
 
 # Remove the served directory: chroot() now fails for every new session.
 rmdir "$srv"
 
-base=$(pgrep -c uftpd || echo 0)
+# Count only the daemon we started and its sessions, they are all in
+# the session it created when it daemonized.  Other tests run their own
+# uftpd at the same time, and without a PID namespace pgrep sees them.
+base=$(pgrep -c -s "$zpid" uftpd || echo 0)
 dprint "uftpd processes before: $base"
 
 print "Firing connections that fail in the forked child ..."
@@ -47,7 +51,7 @@ except Exception:
 done
 sleep 1
 
-after=$(pgrep -c uftpd || echo 0)
+after=$(pgrep -c -s "$zpid" uftpd || echo 0)
 dprint "uftpd processes after:  $after"
 
 # With the fix only the single parent listener remains (per instance);

@@ -4,6 +4,33 @@ Change Log
 All notable changes to the project are documented in this file.
 
 
+[v2.18][UNRELEASED] - 
+----------------------
+
+### Changes
+- Verified with libuEv v3.0, no changes needed.  The requirement is
+  still libuEv v2.2, or later
+- When uftpd exits it gives its sessions three seconds to do the same,
+  then kills those that remain.  It used to wait for as long as it took
+- A session no longer ignores `SIGINT`, `SIGHUP`, and `SIGQUIT`, they
+  end it, like `SIGTERM`
+- New tests for shutdown with active sessions, and for a data connection
+  reset in the middle of a download
+
+### Fixes
+- uftpd in the foreground, `-n`, started from a script, took the script
+  down with it on `SIGTERM`.  It signalled its whole process group to
+  stop the sessions, now it signals each session
+- TFTP sessions never saw `SIGTERM`, so uftpd could not exit until a
+  session with a client that had stopped responding timed out, after
+  three minutes
+- FTP: error and hangup on a connection were not recognized as such,
+  and when they were, the watcher was restarted on the failed
+  descriptor
+- The `zombies` test counted every uftpd on the system, also those of
+  other tests, and could fail when the tests ran in parallel
+
+
 [v2.17][] - 2026-09-09
 ----------------------
 

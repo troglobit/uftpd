@@ -1,3 +1,16 @@
+uftpd (2.18~dev) stable; urgency=medium
+
+  * Verified with libuEv v3.0, no changes needed
+  * Give sessions three seconds to exit when uftpd does, then kill them
+  * Signal each session on exit, not the whole process group, which
+    could include the script that started uftpd
+  * Let TFTP sessions exit on SIGTERM, uftpd used to wait three minutes
+    for a session with a client that had stopped responding
+  * Do not block SIGINT, SIGHUP, and SIGQUIT in sessions
+  * FTP: recognize error and hangup on a connection
+
+ -- Joachim Wiberg <troglobit@gmail.com>  Thu, 31 Dec 2026 12:00:00 +0100
+
 uftpd (2.17) stable; urgency=medium
 
   * TFTP: reject packets too short for the header their opcode implies

@@ -227,6 +227,7 @@ ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 	static int privs_dropped = 0;
 
 	if (!inetd) {
+		sigset_t mask;
 		pid_t pid = fork();
 
 		if (pid) {
@@ -234,6 +235,13 @@ ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 			*rc = pid;
 			return NULL;
 		}
+
+		/*
+		 * The daemon blocks the signals it has watchers for, and
+		 * we inherit that.  Left blocked they are never delivered.
+		 */
+		sigemptyset(&mask);
+		sigprocmask(SIG_SETMASK, &mask, NULL);
 
 		/* Create new uEv context for the child. */
 		ctx = calloc(1, sizeof(uev_ctx_t));
@@ -297,7 +305,7 @@ ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 		privs_dropped = 1;
 	}
 
-	/* The daemon blocks SIGTERM, and we inherit that, so ask for it */
+	/* The daemon asks us to exit with SIGTERM, when it does */
 	uev_signal_init(ctrl->ctx, &ctrl->sigterm_watcher, sigterm_cb, NULL, SIGTERM);
 
 	/* Session timeout handler */

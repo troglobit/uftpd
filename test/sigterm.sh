@@ -8,6 +8,8 @@
 #   stalled TFTP session        the client stopped sending ACKs, without
 #                               SIGTERM the session lingers until the
 #                               inactivity timer, and the daemon with it
+#   SIGINT to one session       ends that session, the daemon blocks
+#                               the signal but its sessions must not
 #   stopped session             never sees the signal, the daemon must
 #                               give up waiting for it and kill it
 
@@ -84,9 +86,17 @@ setsid sh "$DIR/run.sh"
 rc=$(cat "$DIR/survived")
 [ "$rc" -eq 0 ] || FAIL "uftpd exited with status $rc"
 
+print "Interrupting a single FTP session ..."
+pid=$(cat "$DIR/pid")
+hold ftp 21
+sessions "$pid" 1 || FAIL "Expected one session"
+session=$(pgrep -P "$pid")
+kill -INT "$session"
+gone "$session" 2 || FAIL "Session $session still running, two seconds after SIGINT"
+kill -0 "$pid" 2>/dev/null || FAIL "uftpd exited"
+
 print "Stopping uftpd with an idle FTP and a stalled TFTP session ..."
 [ "$(wc -c < "$DIR/testfile.txt")" -gt 512 ] || SKIP "testfile.txt fits in one TFTP block"
-pid=$(cat "$DIR/pid")
 hold ftp 21
 hold tftp 69
 sessions "$pid" 2 || FAIL "Expected two sessions"

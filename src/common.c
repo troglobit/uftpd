@@ -214,6 +214,13 @@ static void inactivity_cb(uev_t *w, void *arg, int events)
 	uev_exit(ctx);
 }
 
+/* Told to exit, by the daemon on its way out, or by inetd */
+static void sigterm_cb(uev_t *w, void *arg, int events)
+{
+	DBG("Session exiting ...");
+	uev_exit(w->ctx);
+}
+
 ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 {
 	ctrl_t *ctrl = NULL;
@@ -289,6 +296,9 @@ ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 		/* On failure, we tried at least.  Only warn once. */
 		privs_dropped = 1;
 	}
+
+	/* The daemon blocks SIGTERM, and we inherit that, so ask for it */
+	uev_signal_init(ctrl->ctx, &ctrl->sigterm_watcher, sigterm_cb, NULL, SIGTERM);
 
 	/* Session timeout handler */
 	uev_timer_init(ctrl->ctx, &ctrl->timeout_watcher, inactivity_cb, ctrl->ctx, INACTIVITY_TIMER, 0);

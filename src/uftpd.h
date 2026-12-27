@@ -133,7 +133,7 @@ typedef struct {
 	char clientaddr[INET_ADDRSTR_LEN];
 
 	/* Event loop context and session watchers */
-	uev_t      io_watcher, data_watcher, timeout_watcher;
+	uev_t      io_watcher, data_watcher, timeout_watcher, sigterm_watcher;
 	uev_ctx_t *ctx;
 
 	/* Session buffer */

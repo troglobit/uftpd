@@ -818,8 +818,7 @@ static void do_LIST(uev_t *w, void *arg, int events)
 			else
 				ERR(errno, "Failed sending file %s to client", ctrl->file);
 
-			do_abort(ctrl);
-			send_msg(ctrl->sd, "426 TCP connection was established but then broken!\r\n");
+			data_lost(ctrl);
 		}
 
 		return;
@@ -1145,8 +1144,7 @@ static void do_RETR(uev_t *w, void *arg, int events)
 		else
 			ERR(errno, "Failed sending file %s to client", ctrl->file);
 
-		do_abort(ctrl);
-		send_msg(ctrl->sd, "426 TCP connection was established but then broken!\r\n");
+		data_lost(ctrl);
 	}
 }
 
@@ -1330,8 +1328,7 @@ static void do_STOR(uev_t *w, void *arg, int events)
 			DBG("Connection reset by client.");
 		else
 			ERR(errno, "Failed receiving file %s from client", ctrl->file);
-		do_abort(ctrl);
-		send_msg(ctrl->sd, "426 TCP connection was established but then broken!\r\n");
+		data_lost(ctrl);
 		return;
 	}
 	if (bytes == 0) {

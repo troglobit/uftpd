@@ -19,6 +19,24 @@
 
 int chrooted = 0;
 
+/*
+ * The FTP root itself, or something below it.  Comparing only the
+ * prefix is not enough, /srv/ftp-private also starts with /srv/ftp.
+ */
+static int in_home(const char *path)
+{
+	size_t len = strlen(home);
+
+	/* Leaves nothing of the root /, which everything is below */
+	while (len > 0 && home[len - 1] == '/')
+		len--;
+
+	if (strncmp(path, home, len))
+		return 0;
+
+	return path[len] == 0 || path[len] == '/';
+}
+
 /* Protect against common directory traversal attacks, for details see
  * https://en.wikipedia.org/wiki/Directory_traversal_attack
  *
@@ -103,7 +121,7 @@ check:
 		strlcat(rpath, name, sizeof(rpath));
 	}
 
-	if (!chrooted && strncmp(rpath, home, strlen(home))) {
+	if (!chrooted && !in_home(rpath)) {
 		DBG("Failed non-chroot dir:%s vs home:%s", dir, home);
 		return NULL;
 	}

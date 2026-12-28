@@ -121,6 +121,18 @@ Root directory. The default is to serve files from the FTP user's $HOME.
 When started as root
 .Nm
 will chroot to this directory as a security measure.
+It then serves the files as the
+.Ar ftp
+user, also when given a
+.Ar PATH ,
+or as
+.Ar nobody
+if there is no
+.Ar ftp
+user.
+With neither of them in the system
+.Nm
+does not start.
 .El
 .Pp
 .Sh Inetd

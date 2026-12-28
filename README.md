@@ -48,6 +48,12 @@ If the `ftp` user does not exist on your system, `uftpd` defaults to
 serve files from the `/srv/ftp` directory.  To serve another directory,
 simply append that directory to the argument list.
 
+Started as root, uftpd serves the files as the `ftp` user, also when
+given a directory to serve.  If there is no `ftp` user it serves them as
+`nobody`, and with neither of them in the system it does not start.  The
+files must be readable to that user, and for uploads the directory must
+be writable to it.
+
 Use `sudo`, or set `CAP_NET_BIND_SERVICE` capabilities, on `uftpd` to
 allow regular users to start `uftpd` on privileged (standard) ports,
 i.e. `< 1024`:

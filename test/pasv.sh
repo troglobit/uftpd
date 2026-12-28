@@ -11,7 +11,7 @@ fi
 
 check_dep python3
 
-"${bindir}/uftpd" -n -o ftp=2121,tftp=0,pasv_promiscuous "$DIR" >"$DIR/log2" 2>&1 &
+"${bindir}/uftpd" -n -o ftp=2121,tftp=0,writable,pasv_promiscuous "$DIR" >"$DIR/log2" 2>&1 &
 echo $! >> "$DIR/PIDs"
 sleep 1
 

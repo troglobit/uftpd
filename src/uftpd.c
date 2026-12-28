@@ -238,14 +238,24 @@ static int init(uev_ctx_t *ctx)
 		do_tftp = find_port(TFTP_SERVICE_NAME, TFTP_PROTO_NAME, TFTP_DEFAULT_PORT); 
 
 	/* Figure out FTP home directory */
+	pw = getpwnam(FTP_DEFAULT_USER);
 	if (!home) {
-		pw = getpwnam(FTP_DEFAULT_USER);
 		if (!pw) {
 			WARN(errno, "Cannot find user %s, falling back to %s as FTP root.",
 			     FTP_DEFAULT_USER, FTP_DEFAULT_HOME);
 			home = strdup(FTP_DEFAULT_HOME);
 		} else {
 			home = strdup(pw->pw_dir);
+		}
+	}
+
+	/* Started as root we serve files as the ftp user, or nobody */
+	if (!pw && geteuid() == 0) {
+		pw = getpwnam(FTP_FALLBACK_USER);
+		if (!pw) {
+			ERR(0, "Cannot find user %s, or %s, to serve files as.",
+			    FTP_DEFAULT_USER, FTP_FALLBACK_USER);
+			return 1;
 		}
 	}
 

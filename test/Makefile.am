@@ -1,4 +1,4 @@
-EXTRA_DIST         = README.md lib.sh unshare.sh ftp.sh tftp.sh oack.sh dupack.sh lockstep.sh malformed.sh rollover.sh wrq.sh zombies.sh ipv6.sh mlst.sh maxfiles.sh sigterm.sh datalost.sh sibling.sh port.sh leak.sh tftplog.sh writable.sh slow.sh pasv.sh
+EXTRA_DIST         = README.md lib.sh unshare.sh ftp.sh tftp.sh oack.sh dupack.sh lockstep.sh malformed.sh rollover.sh wrq.sh zombies.sh ipv6.sh mlst.sh maxfiles.sh sigterm.sh datalost.sh sibling.sh port.sh leak.sh tftplog.sh writable.sh slow.sh pasv.sh privs.sh
 CLEANFILES         = *~ *.trs *.log
 
 TEST_EXTENSIONS    = .sh
@@ -27,3 +27,4 @@ TESTS             += tftplog.sh
 TESTS             += writable.sh
 TESTS             += slow.sh
 TESTS             += pasv.sh
+TESTS             += privs.sh

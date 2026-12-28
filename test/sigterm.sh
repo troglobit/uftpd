@@ -69,7 +69,7 @@ print "Stopping uftpd in the foreground, started from a script ..."
 # A session of its own for the script, so a stray signal to its process
 # group cannot reach the other tests, or make.
 cat > "$DIR/run.sh" <<SCRIPT
-"$bindir/uftpd" -n -o ftp=2121,tftp=0 -p "$DIR/fgpid" "$DIR" &
+"$bindir/uftpd" -n -o ftp=2121,tftp=0,writable -p "$DIR/fgpid" "$DIR" &
 pid=\$!
 # The PID file is written when the signal handlers are in place
 i=50
@@ -110,7 +110,7 @@ for s in $sessions; do
 done
 
 print "Stopping uftpd with a session that does not respond ..."
-"$bindir/uftpd" "$DIR" -o ftp=2121,tftp=0 -p "$DIR/pid2"
+"$bindir/uftpd" "$DIR" -o ftp=2121,tftp=0,writable -p "$DIR/pid2"
 sleep 1
 pid=$(cat "$DIR/pid2")
 echo "$pid" >> "$DIR/PIDs"

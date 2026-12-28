@@ -69,6 +69,7 @@
 #define TFTP_PROTO_NAME   "udp"
 
 #define FTP_DEFAULT_USER  "ftp"
+#define FTP_FALLBACK_USER "nobody"
 #define FTP_DEFAULT_HOME  "/srv/ftp"
 
 #define BUFFER_SIZE       BUFSIZ

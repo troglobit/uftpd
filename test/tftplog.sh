@@ -10,7 +10,7 @@ fi
 
 check_dep python3
 
-"${bindir}/uftpd" -n -l info -o ftp=0,tftp=6969 "$DIR" >"$DIR/log2" 2>&1 &
+"${bindir}/uftpd" -n -l info -o ftp=0,tftp=6969,writable "$DIR" >"$DIR/log2" 2>&1 &
 echo $! >> "$DIR/PIDs"
 sleep 1
 

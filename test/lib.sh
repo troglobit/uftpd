@@ -105,7 +105,11 @@ setup()
 
 	cp /etc/passwd "${DIR}/testfile.txt"
 
-	"${bindir}/uftpd" "$DIR" -p "$DIR/pid" >"$DIR/log"
+	# The tests run as root, in a user namespace, and uftpd serves the
+	# files as the ftp user, or nobody.  Let it write, for the uploads.
+	chmod 777 "$DIR"
+
+	"${bindir}/uftpd" -o writable "$DIR" -p "$DIR/pid" >"$DIR/log"
 	cd "${CDIR}" || exit 1
 
 	sleep 1

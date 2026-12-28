@@ -29,6 +29,7 @@ uftpd [-hnsv] [-l LEVEL] [-o OPTS] [PATH]
                       ftp=PORT
                       tftp=PORT
                       pasv_addr=ADDR
+                      pasv_promiscuous
                       writable
   -s         Use syslog, even if running in foreground, default w/o -n
   -v         Show program version
@@ -68,6 +69,15 @@ writable.  To allow writable FTP root:
 
 ```console
 $ uftpd -o writable PATH
+```
+
+The data connection in passive mode is only accepted from the address
+of the client, the one its control connection comes from.  If your
+clients connect from another address, e.g., through some proxies, turn
+the check off:
+
+```console
+$ uftpd -o pasv_promiscuous
 ```
 
 > [!NOTE]

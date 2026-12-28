@@ -38,6 +38,7 @@ static void do_PORT(ctrl_t *ctrl, pend_t pending);
 static void do_LIST(uev_t *w, void *arg, int events);
 static void do_RETR(uev_t *w, void *arg, int events);
 static void do_STOR(uev_t *w, void *arg, int events);
+static int  is_client(ctrl_t *ctrl, sa_family_t family, void *addr);
 
 static int is_cont(char *msg)
 {
@@ -235,6 +236,7 @@ static int open_data_connection(ctrl_t *ctrl)
 		const int const_int_1 = 1;
 		char client_ip[INET_ADDRSTR_LEN];
 		int retries = 3;
+		void *ip;
 
 	retry:
 		len = sizeof(sin);
@@ -249,10 +251,24 @@ static int open_data_connection(ctrl_t *ctrl)
 			return -1;
 		}
 
+		inet_ntop2(&sin, client_ip, sizeof(client_ip));
+		if (sin.ss_family == AF_INET6)
+			ip = &((struct sockaddr_in6 *)&sin)->sin6_addr;
+		else
+			ip = &((struct sockaddr_in *)&sin)->sin_addr;
+
+		if (!pasv_promiscuous && !is_client(ctrl, sin.ss_family, ip)) {
+			LOG("%s: PASV data connection from %s refused, not the client",
+			    ctrl->clientaddr, client_ip);
+			close(ctrl->data_sd);
+			ctrl->data_sd = -1;
+
+			return 1;
+		}
+
 		setsockopt(ctrl->data_sd, SOL_SOCKET, SO_KEEPALIVE, &const_int_1, sizeof(const_int_1));
 		set_nonblock(ctrl->data_sd);
 
-		inet_ntop2(&sin, client_ip, sizeof(client_ip));
 		DBG("Client PASV data connection from %s:%d", client_ip, inet_port(&sin));
 
 		close(ctrl->data_listen_sd);
@@ -479,17 +495,11 @@ static void handle_CDUP(ctrl_t *ctrl, char *path)
 	handle_CWD(ctrl, "..");
 }
 
-/*
- * The data connection goes back to the client, the address of the
- * control connection, and to an unprivileged port.
- */
-static int data_addr_ok(ctrl_t *ctrl, sa_family_t family, void *addr, int port)
+/* Is @addr the address of the client, that of the control connection? */
+static int is_client(ctrl_t *ctrl, sa_family_t family, void *addr)
 {
 	struct sockaddr_in6 *sin6 = (struct sockaddr_in6 *)&ctrl->client_sa;
 	struct sockaddr_in  *sin  = (struct sockaddr_in  *)&ctrl->client_sa;
-
-	if (port < IPPORT_RESERVED || port > 65535)
-		return 0;
 
 	if (ctrl->client_sa.ss_family == AF_INET)
 		return family == AF_INET && !memcmp(addr, &sin->sin_addr, sizeof(sin->sin_addr));
@@ -500,6 +510,18 @@ static int data_addr_ok(ctrl_t *ctrl, sa_family_t family, void *addr, int port)
 	/* IPv4 client on an IPv6 socket, as inetd may hand us */
 	return IN6_IS_ADDR_V4MAPPED(&sin6->sin6_addr) &&
 		!memcmp(addr, &sin6->sin6_addr.s6_addr[12], sizeof(struct in_addr));
+}
+
+/*
+ * The data connection in active mode goes back to the client, and to
+ * an unprivileged port.
+ */
+static int data_addr_ok(ctrl_t *ctrl, sa_family_t family, void *addr, int port)
+{
+	if (port < IPPORT_RESERVED || port > 65535)
+		return 0;
+
+	return is_client(ctrl, family, addr);
 }
 
 static void handle_PORT(ctrl_t *ctrl, char *str)
@@ -1020,7 +1042,13 @@ static void do_pasv_connection(uev_t *w, void *arg, int events)
 	}
 	DBG("Event on data_listen_sd ...");
 	uev_io_stop(&ctrl->data_watcher);
-	if (open_data_connection(ctrl))
+	rc = open_data_connection(ctrl);
+	if (rc > 0) {
+		/* Someone else, keep waiting for the client */
+		uev_io_start(&ctrl->data_watcher);
+		return;
+	}
+	if (rc)
 		return;
 
 	switch (ctrl->pending) {

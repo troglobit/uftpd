@@ -27,6 +27,7 @@ int   do_syslog   = 1;
 int   do_ftp      = FTP_DEFAULT_PORT;
 int   do_tftp     = TFTP_DEFAULT_PORT;
 char *pasv_addr   = NULL;
+int   pasv_promiscuous = 0;
 int   do_insecure = 0;
 pid_t tftp_pid    = 0;
 struct passwd *pw = NULL;
@@ -83,6 +84,7 @@ static int usage(int code)
 		       "                      ftp=PORT\n"
 		       "                      tftp=PORT\n"
 		       "                      pasv_addr=ADDR\n"
+		       "                      pasv_promiscuous\n"
 		       "                      writable\n"
 		       "  -p FILE    File to store process ID for signaling %s\n"
 		       "  -s         Use syslog, even if running in foreground, default w/o -n\n",
@@ -372,7 +374,8 @@ int main(int argc, char **argv)
 		FTP_OPT = 0,
 		TFTP_OPT,
 		SEC_OPT,
-		PASV_OPT
+		PASV_OPT,
+		PROMISC_OPT
 	};
 	char *subopts;
 	char *const token[] = {
@@ -380,6 +383,7 @@ int main(int argc, char **argv)
 		[TFTP_OPT] = "tftp",
 		[SEC_OPT]  = "writable",
 		[PASV_OPT] = "pasv_addr",
+		[PROMISC_OPT] = "pasv_promiscuous",
 		NULL
 	};
 	uev_ctx_t ctx;
@@ -433,6 +437,10 @@ int main(int argc, char **argv)
 						return usage(1);
 					}
 					pasv_addr = strdup(value);
+					break;
+
+				case PROMISC_OPT:
+					pasv_promiscuous = 1;
 					break;
 				case SEC_OPT:
 					do_insecure = 1;

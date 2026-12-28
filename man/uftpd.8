@@ -24,7 +24,7 @@ No nonsense TFTP/FTP Server
 .Nm
 .Op Fl hnsv
 .Op Fl l Ar LOG
-.Op Fl o Ar ftp=PORT,tftp=PORT,writable
+.Op Fl o Ar ftp=PORT,tftp=PORT,writable,pasv_promiscuous
 .Op Fl p Ar FILE
 .Op Ar PATH
 .Sh DESCRIPTION
@@ -74,6 +74,7 @@ option, separate multiple options with comma:
 .It Ar tftp=PORT
 .It Ar writable
 .It Ar pasv_addr=ADDR
+.It Ar pasv_promiscuous
 .El
 .Pp
 Override Internet ports otherwise derived from
@@ -95,6 +96,13 @@ the
 .Ar pasv_addr
 option (real data socket address remains unchanged). This may be useful
 for passing through some types of NAT.
+.Pp
+The data connection in passive mode is only accepted from the address
+of the client, the one its control connection comes from.
+The
+.Ar pasv_promiscuous
+option turns this check off, for clients that connect from another
+address, e.g., through some proxies.
 .It Fl p Ar FILE
 File to store process ID for signaling
 .Nm .

@@ -59,9 +59,15 @@ def svg(w, h, body, title=NAME, auto=True):
 
 LONG = f'{NAME} | {TAG}'
 tile = f'<rect width="128" height="128" rx="28" fill="{TILE}"/><g transform="translate(14 9) scale(.86)">{dark(mark())}</g>'
-card = f'<rect width="1280" height="640" fill="{TILE}"/><g transform="translate(150 150) scale(2.7)">{dark(mark())}</g>'
-card += dark(wordmark(500, 345, 190, 42))
-card += dark(text(REG, 'github.com/troglobit/uftpd', 506, 540, 30, GREY)[0])
+# Social card: half of the mark, large and faint, behind the right edge
+WATER, SOFT = '#1b2740', '#cbd5e1'
+faint = mark().replace(NAVY, WATER).replace(AMBER, WATER)
+card = f'<rect width="1280" height="640" fill="{TILE}"/>'
+card += f'<g transform="translate(800 -70) scale(6.2)" opacity=".5">{faint}</g>'
+card += f'<g transform="translate(84 96) scale(2.4)">{dark(mark())}</g>'
+card += dark(wordmark(380, 292, 180))
+card += text(REG, TAG, 124, 478, 50, SOFT)[0]
+card += dark(text(REG, 'Basically, it just works.', 125, 548, 30, GREY)[0])
 files = {
     'mark.svg': svg(128, 128, f'<g transform="translate(6 -2)">{mark()}</g>'),
     'icon.svg': svg(128, 128, tile, auto=False),

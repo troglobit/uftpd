@@ -39,7 +39,7 @@ $ sudo apt-get install util-linux iproute2 procps python3 \
 | `ftp`     | tnftp / ftp | `ftp`, `maxfiles`, `ipv6`                              |
 | `tnftp`   | tnftp       | `mlst`                                                 |
 | `tftp`    | tftp-hpa    | `tftp`, `ipv6`                                         |
-| `pgrep`   | procps      | `zombies`, `sigterm`, `leak`                           |
+| `pgrep`   | procps      | `zombies`, `sigterm`, `leak`, `privs`                  |
 | `python3` | python3     | `oack`, `dupack`, `lockstep`, `malformed`, `rollover`, `wrq`, `ipv6`, `zombies`, `sigterm`, `datalost`, `sibling`, `port`, `leak`, `tftplog`, `writable`, `slow`, `pasv`, `privs` |
 
 `python3` is used where a test must craft or inspect raw TFTP packets

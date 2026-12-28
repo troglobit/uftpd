@@ -107,7 +107,7 @@ setup()
 
 	# The tests run as root, in a user namespace, and uftpd serves the
 	# files as the ftp user, or nobody.  Let it write, for the uploads.
-	chmod 777 "$DIR"
+	chmod -R a+rwX "$DIR"
 
 	"${bindir}/uftpd" -o writable "$DIR" -p "$DIR/pid" >"$DIR/log"
 	cd "${CDIR}" || exit 1

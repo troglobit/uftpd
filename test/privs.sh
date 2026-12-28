@@ -5,7 +5,9 @@
 #
 # The users come from a passwd file of our own, bind mounted in the
 # mount namespace of the test, with an nsswitch.conf that says to look
-# nowhere else.  An uploaded file shows who we are.
+# nowhere else.  An uploaded file shows who we are, and the session
+# must have no way back to root: its real, effective, and saved IDs are
+# all those of the user.
 
 if [ x"${srcdir}" = x ]; then
     srcdir=.
@@ -13,6 +15,7 @@ fi
 . ${srcdir}/lib.sh
 
 check_dep python3
+check_dep pgrep
 
 grep -v -e '^ftp:' -e '^nobody:' /etc/passwd > "$DIR/passwd.none"
 echo "passwd: files" > "$DIR/nsswitch.conf"
@@ -51,16 +54,21 @@ start()
 	restore
 }
 
-# Upload a file on port $1, print the UID of its owner
+# Upload a file on port $1, print the UID of its owner.  Fails if any
+# of the IDs of the session, a child of uftpd in $pid, is another.
 owner()
 {
-	python3 - "$1" <<-'PY' || FAIL "Upload failed"
-	import ftplib, io, sys
+	python3 - "$1" "$pid" <<-'PY' || FAIL "Upload failed, or the session has more than one UID or GID"
+	import ftplib, io, subprocess, sys
 	f = ftplib.FTP()
 	f.connect("127.0.0.1", int(sys.argv[1]), timeout=5)
 	f.login()
 	f.storbinary("STOR upload.txt", io.BytesIO(b"hello\n"))
+	session = subprocess.check_output(["pgrep", "-n", "-P", sys.argv[2]]).decode().strip()
+	with open(f"/proc/{session}/status") as fp:
+	    ids = [ln.split()[1:5] for ln in fp if ln.startswith(("Uid:", "Gid:"))]
 	f.quit()
+	sys.exit(any(len(set(i)) != 1 for i in ids))
 	PY
 	stat -c %u "$DIR/$1/upload.txt"
 }

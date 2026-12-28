@@ -297,11 +297,11 @@ ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 
 	/* If ftp user exists and we're running as root we drop privs */
 	if (!privs_dropped && pw && geteuid() == 0) {
-		if (initgroups(pw->pw_name, pw->pw_gid) || setegid(pw->pw_gid)) {
+		if (initgroups(pw->pw_name, pw->pw_gid) || setgid(pw->pw_gid)) {
 			ERR(errno, "Failed dropping group privileges to gid %d, aborting session!", pw->pw_gid);
 			goto fail;
 		}
-		if (seteuid(pw->pw_uid)) {
+		if (setuid(pw->pw_uid)) {
 			ERR(errno, "Failed dropping user privileges to uid %d, aborting session!", pw->pw_uid);
 			goto fail;
 		}
@@ -312,9 +312,9 @@ ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 		/*
 		 * Check we don't have write access to the FTP root,
 		 * unless explicitly allowed.  We are in the chroot, as
-		 * the ftp user, but with root still as our real UID.
+		 * the ftp user.
 		 */
-		if (!do_insecure && !faccessat(AT_FDCWD, "/", W_OK, AT_EACCESS)) {
+		if (!do_insecure && !access("/", W_OK)) {
 			ERR(0, "FTP root %s writable, possible security violation, aborting session!", home);
 			goto fail;
 		}

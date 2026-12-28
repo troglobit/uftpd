@@ -4,6 +4,15 @@ Change Log
 All notable changes to the project are documented in this file.
 
 
+[v2.19][UNRELEASED] - 
+----------------------
+
+### Changes
+- New logo
+
+### Fixes
+
+
 [v2.18][] - 2026-12-28
 ----------------------
 
@@ -630,7 +639,7 @@ First official uftpd release! :-)
   Lines must end in the old `\r\n` format, rather than UNIX `\n`.
 
 
-[UNRELEASED]:    https://github.com/troglobit/uftpd/compare/v2.17...HEAD
+[UNRELEASED]:    https://github.com/troglobit/uftpd/compare/v2.18...HEAD
 [v2.18]:         https://github.com/troglobit/uftpd/compare/v2.17...v2.18
 [v2.17]:         https://github.com/troglobit/uftpd/compare/v2.16...v2.17
 [v2.16]:         https://github.com/troglobit/uftpd/compare/v2.15...v2.16

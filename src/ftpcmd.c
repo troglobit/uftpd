@@ -281,37 +281,37 @@ static int check_user_pass(ctrl_t *ctrl)
 	return 0;
 }
 
-static int do_abort(ctrl_t *ctrl)
+/*
+ * Release what the previous LIST, RETR, or STOR left in the session.
+ * A client can send the next one without the first ever completing,
+ * e.g., after a PASV it never connects to.
+ */
+static void free_transfer(ctrl_t *ctrl)
 {
-	if (ctrl->d || ctrl->d_num) {
-		uev_io_stop(&ctrl->data_watcher);
-		if (ctrl->d_num > 0) {
-			int i;
+	int i;
 
-			for (i = 0; i < ctrl->d_num; i++)
-				free(ctrl->d[i]);
-			free(ctrl->d);
-		}
-		ctrl->d_num = 0;
-		ctrl->d = NULL;
-		ctrl->i = 0;
+	for (i = 0; i < ctrl->d_num; i++)
+		free(ctrl->d[i]);
+	free(ctrl->d);
+	ctrl->d_num = 0;
+	ctrl->d = NULL;
+	ctrl->i = 0;
 
-		if (ctrl->file)
-			free(ctrl->file);
-		ctrl->file = NULL;
-	}
-
-	if (ctrl->file) {
-		uev_io_stop(&ctrl->data_watcher);
-		free(ctrl->file);
-		ctrl->file = NULL;
-	}
+	free(ctrl->file);
+	ctrl->file = NULL;
 
 	if (ctrl->fp) {
 		fclose(ctrl->fp);
 		ctrl->fp = NULL;
 	}
+}
 
+static int do_abort(ctrl_t *ctrl)
+{
+	if (ctrl->d || ctrl->d_num || ctrl->file)
+		uev_io_stop(&ctrl->data_watcher);
+
+	free_transfer(ctrl);
 	ctrl->pending = PENDING_NONE;
 	ctrl->offset = 0;
 
@@ -885,7 +885,9 @@ static const char *mode2op(int mode)
 
 static void list(ctrl_t *ctrl, char *arg, int mode)
 {
+	struct dirent **d = NULL;
 	char *path;
+	int num;
 
 	if (string_valid(arg)) {
 		char *ptr, *quot;
@@ -928,17 +930,20 @@ static void list(ctrl_t *ctrl, char *arg, int mode)
 		return;
 	}
 
-	ctrl->list_mode = mode;
-	ctrl->file = strdup(arg ? arg : "");
-	ctrl->i = 0;
-	ctrl->d_num = scandir(path, &ctrl->d, NULL, alphasort);
-	if (ctrl->d_num == -1) {
+	num = scandir(path, &d, NULL, alphasort);
+	if (num == -1) {
 		if (access(path, R_OK)) {
 			send_msg(ctrl->sd, "550 No such file or directory.\r\n");
 			DBG("Failed reading directory '%s': %s", path, strerror(errno));
 			return;
 		}
 	}
+
+	free_transfer(ctrl);
+	ctrl->list_mode = mode;
+	ctrl->file = strdup(arg ? arg : "");
+	ctrl->d_num = num;
+	ctrl->d = d;
 
 	DBG("Reading directory %s ... %d number of entries", path, ctrl->d_num);
 	if (ctrl->data_sd > -1) {
@@ -1265,6 +1270,7 @@ static void handle_RETR(ctrl_t *ctrl, char *file)
 		return;
 	}
 
+	free_transfer(ctrl);
 	ctrl->fp = fp;
 	ctrl->file = strdup(file);
 
@@ -1415,6 +1421,7 @@ static void handle_STOR(ctrl_t *ctrl, char *file)
 		return;
 	}
 
+	free_transfer(ctrl);
 	ctrl->fp = fp;
 	ctrl->file = strdup(file);
 

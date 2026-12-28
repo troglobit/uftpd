@@ -312,9 +312,10 @@ ctrl_t *new_session(uev_ctx_t *ctx, int sd, int *rc)
 
 		/*
 		 * Check we don't have write access to the FTP root,
-		 * unless explicitly allowed
+		 * unless explicitly allowed.  We are in the chroot, as
+		 * the ftp user, but with root still as our real UID.
 		 */
-		if (!do_insecure && !access(home, W_OK)) {
+		if (!fail1 && !fail2 && !do_insecure && !faccessat(AT_FDCWD, "/", W_OK, AT_EACCESS)) {
 			ERR(0, "FTP root %s writable, possible security violation, aborting session!", home);
 			goto fail;
 		}

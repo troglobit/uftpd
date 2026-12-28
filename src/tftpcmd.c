@@ -231,6 +231,8 @@ static int parse_RWRQ(ctrl_t *ctrl, char *buf, size_t len)
 		return 1;
 	}
 
+	/* Kept for the DATA log, until the next request or the session ends */
+	free(ctrl->file);
 	ctrl->file = strdup(file);
 	if (!ctrl->file) {
 		send_ERROR(ctrl, EUNDEF, NULL);
@@ -452,7 +454,6 @@ static void read_client_command(uev_t *w, void *arg, int events)
 		}
 		LOG("tftp RRQ '%s' from %s:%d", ctrl->file, ctrl->clientaddr, port);
 		active = handle_RRQ(ctrl);
-		free(ctrl->file);
 		break;
 
 	case WRQ:
@@ -464,7 +465,6 @@ static void read_client_command(uev_t *w, void *arg, int events)
 		}
 		LOG("tftp WRQ '%s' from %s:%d", ctrl->file, ctrl->clientaddr, port);
 		handle_WRQ(ctrl);
-		free(ctrl->file);
 		break;
 
 	case DATA:		/* Received data after WRQ */

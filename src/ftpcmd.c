@@ -53,30 +53,51 @@ static int is_cont(char *msg)
 	return 0;
 }
 
+/* Nothing was sent, or received, this time.  Not an error, try later */
+static int again(void)
+{
+	return EINTR == errno || EAGAIN == errno || EWOULDBLOCK == errno;
+}
+
+/*
+ * Send all of @buf.  When the socket is non-blocking and its send
+ * buffer full, wait for the client to make room, but not forever.
+ */
+static int send_all(int sd, const char *buf, size_t len)
+{
+	while (len > 0) {
+		struct pollfd pfd = { .fd = sd, .events = POLLOUT };
+		ssize_t num;
+
+		num = send(sd, buf, len, 0);
+		if (num >= 0) {
+			buf += num;
+			len -= num;
+			continue;
+		}
+
+		if (!again())
+			return -1;
+
+		if (EINTR != errno && !poll(&pfd, 1, SEND_TIMEOUT)) {
+			errno = ETIMEDOUT;
+			return -1;
+		}
+	}
+
+	return 0;
+}
+
 static int send_msg(int sd, char *msg)
 {
-	int n = 0;
-	int l;
-
-	if (!msg) {
-	err:
+	if (!msg || !msg[0]) {
 		ERR(EINVAL, "Missing argument to send_msg()");
 		return 1;
 	}
 
-	l = strlen(msg);
-	if (l <= 0)
-		goto err;
-
-	while (n < l) {
-		int result = send(sd, msg + n, l - n, 0);
-
-		if (result < 0) {
-			ERR(errno, "Failed sending message to client");
-			return 1;
-		}
-
-		n += result;
+	if (send_all(sd, msg, strlen(msg))) {
+		ERR(errno, "Failed sending message to client");
+		return 1;
 	}
 
 	DBG("Sent: %s%s", is_cont(msg) ? "\n" : "", msg);
@@ -99,8 +120,11 @@ static int recv_msg(int sd, char *msg, size_t len, char **cmd, char **argument)
 	/* Save one byte (-1) for NUL termination */
 	bytes = recv(sd, msg, len - 1, 0);
 	if (bytes < 0) {
-		if (EINTR == errno)
-			return 1;
+		/* Nothing to read after all, not a command, not an error */
+		if (again()) {
+			*cmd = NULL;
+			return 0;
+		}
 
 		if (ECONNRESET == errno)
 			DBG("Connection reset by client.");
@@ -854,8 +878,15 @@ static void do_LIST(uev_t *w, void *arg, int events)
 
 		DBG("LIST %s", buf);
 
-		bytes = send(ctrl->data_sd, buf, strlen(buf), 0);
-		if (-1 == bytes) {
+		/* No room right now, same entry again when there is */
+		len = strlen(buf);
+		bytes = send(ctrl->data_sd, buf, len, 0);
+		if (-1 == bytes && again()) {
+			ctrl->i--;
+			return;
+		}
+
+		if (-1 == bytes || send_all(ctrl->data_sd, buf + bytes, len - bytes)) {
 			if (ECONNRESET == errno)
 				DBG("Connection reset by client.");
 			else
@@ -1187,11 +1218,21 @@ static void do_RETR(uev_t *w, void *arg, int events)
 
 	bytes = send(ctrl->data_sd, buf, num, 0);
 	if (-1 == bytes) {
-		if (ECONNRESET == errno)
-			DBG("Connection reset by client.");
-		else
-			ERR(errno, "Failed sending file %s to client", ctrl->file);
+		if (!again()) {
+			if (ECONNRESET == errno)
+				DBG("Connection reset by client.");
+			else
+				ERR(errno, "Failed sending file %s to client", ctrl->file);
 
+			data_lost(ctrl);
+			return;
+		}
+		bytes = 0;
+	}
+
+	/* Short send, back up in the file and send the rest next time */
+	if ((size_t)bytes < num && fseek(ctrl->fp, (long)bytes - (long)num, SEEK_CUR)) {
+		ERR(errno, "Failed seeking in %s", ctrl->file);
 		data_lost(ctrl);
 	}
 }
@@ -1373,6 +1414,9 @@ static void do_STOR(uev_t *w, void *arg, int events)
 
 	bytes = recv(ctrl->data_sd, buf, sizeof(buf), 0);
 	if (bytes < 0) {
+		if (again())
+			return;
+
 		if (ECONNRESET == errno)
 			DBG("Connection reset by client.");
 		else

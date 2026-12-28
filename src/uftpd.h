@@ -30,6 +30,7 @@
 #include <locale.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <pwd.h>
 #include <sched.h>
 #include <signal.h>
@@ -74,6 +75,7 @@
 
 /* This is a stupid server, it doesn't expect >3 min inactivity */
 #define INACTIVITY_TIMER  180 * 1000
+#define SEND_TIMEOUT      10 * 1000
 
 /* TFTP Packet Types (New) */
 #define OACK              06	/* option acknowledgement */

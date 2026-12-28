@@ -6,7 +6,8 @@
 # Without a PORT, EPRT, PASV, or EPSV there is nowhere to send the data.
 # The client is told, and a STOR does not touch the file.  MLST replies
 # on the control connection and needs none of them.  After a PASV it
-# leaves the data connection for the transfer that comes next.
+# leaves the data connection for the transfer that comes next.  The
+# reply is complete also for a long file name.
 
 if [ x"${srcdir}" = x ]; then
     srcdir=.
@@ -91,6 +92,14 @@ try:
 except ftplib.all_errors as e:
     rsp = str(e)
 check("MLST, no PORT or PASV", rsp.startswith("250") and "testfile.txt" in rsp)
+
+long = "l" * 250
+f.storbinary("STOR " + long, io.BytesIO(b"hello\n"))
+try:
+    rsp = f.sendcmd("MLST " + long)
+except ftplib.all_errors as e:
+    rsp = str(e)
+check("MLST of a long name", rsp.startswith("250") and rsp.endswith("250 End."), rsp[-20:])
 
 _, dport = ftplib.parse227(f.sendcmd("PASV"))
 try:

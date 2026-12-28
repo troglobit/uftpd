@@ -797,7 +797,8 @@ static int list_printf(ctrl_t *ctrl, char *buf, size_t len, char *path, char *na
 /* The reply goes on the control connection, no transfer is involved */
 static void do_MLST(ctrl_t *ctrl, char *file, char *path)
 {
-	char buf[512] = { 0 };
+	/* The name twice, of at most a command line each, and its facts */
+	char buf[2 * BUFFER_SIZE + 512] = { 0 };
 	char name[PATH_MAX];
 	struct stat st;
 	int len;

@@ -1,6 +1,10 @@
-No Nonsense FTP/TFTP Server
-===========================
+<div align="center">
+
+<img src="doc/img/logo-tagline.svg" alt="uftpd | No nonsense FTP/TFTP server" width="370">
+
 [![License Badge][]][License] [![Release Badge][]][Release] [![GitHub Status][]][GitHub] [![Coverity Status][]][Coverity Scan]
+
+</div>
 
 uftpd is a UNIX daemon with sane built-in defaults.  It just works.
 

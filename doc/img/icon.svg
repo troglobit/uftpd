@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="uftpd">
+<title>uftpd</title>
+<rect width="128" height="128" rx="28" fill="#0f172a"/><g transform="translate(14 9) scale(.86)"><path d="M26 92a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8H72L98 38V84a8 8 0 0 1-8 8H74" fill="none" stroke="#e5e7eb" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 12V30a8 8 0 0 0 8 8H98" fill="none" stroke="#e5e7eb" stroke-width="8" stroke-linejoin="round"/><path d="M40 52V68a13 13 0 0 0 26 0V52M40 68V104" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 103L40 119L52 103Z" fill="#fbbf24" stroke="#fbbf24" stroke-width="4" stroke-linejoin="round"/></g>
+</svg>

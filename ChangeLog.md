@@ -4,31 +4,57 @@ Change Log
 All notable changes to the project are documented in this file.
 
 
-[v2.18][UNRELEASED] - 
+[v2.18][] - 2026-12-28
 ----------------------
 
+> [!IMPORTANT]
+> Started as root, uftpd now always serves files as the `ftp` user, or
+> `nobody`, also when given a `PATH`.  Make sure that user can read the
+> files, and write to the directory you take uploads in.  If it can
+> write to the FTP root itself, sessions are refused unless you start
+> uftpd with `-o writable`.
+>
+> Clients whose data connection in passive mode comes from another
+> address than their control connection need `-o pasv_promiscuous`.
+
 ### Changes
-- Verified with libuEv v3.0, no changes needed.  The requirement is
-  still libuEv v2.2, or later
+- Started as root, uftpd always serves files as the `ftp` user, also
+  when given a `PATH`, and as `nobody` when there is no `ftp` user.
+  With neither user it does not start
+- Privileges are dropped for good, and a session that fails to drop
+  them ends
+- Sessions are refused when the `ftp` user can write to the FTP root,
+  unless started with `-o writable`.  Documented since long, but the
+  check has not worked since v2.9
+- FTP: `PORT` and `EPRT` are only accepted for the client's own address
+- FTP: the data connection in passive mode is only accepted from the
+  client's address.  New option `-o pasv_promiscuous` turns this off
 - When uftpd exits it gives its sessions three seconds to do the same,
-  then kills those that remain.  It used to wait for as long as it took
-- A session no longer ignores `SIGINT`, `SIGHUP`, and `SIGQUIT`, they
-  end it, like `SIGTERM`
-- New tests for shutdown with active sessions, and for a data connection
-  reset in the middle of a download
+  then kills them.  Sessions also exit on `SIGINT`, `SIGHUP`, and
+  `SIGQUIT`
+- Verified with libuEv v3.0, the requirement is still v2.2, or later
+- Many new tests
 
 ### Fixes
-- uftpd in the foreground, `-n`, started from a script, took the script
-  down with it on `SIGTERM`.  It signalled its whole process group to
-  stop the sessions, now it signals each session
-- TFTP sessions never saw `SIGTERM`, so uftpd could not exit until a
-  session with a client that had stopped responding timed out, after
-  three minutes
-- FTP: error and hangup on a connection were not recognized as such,
-  and when they were, the watcher was restarted on the failed
-  descriptor
-- The `zombies` test counted every uftpd on the system, also those of
-  other tests, and could fail when the tests ran in parallel
+- Without root, a directory next to the FTP root was treated as inside
+  it when its name started with the name of the root, e.g.,
+  `/srv/ftp-private` with the root in `/srv/ftp`
+- FTP: connections were never set non-blocking, so a client that was
+  slow to read could hold up its session.  Short sends are now handled
+- FTP: transfers without a `PORT` or `PASV` first got no reply, and
+  `STOR` emptied the file.  They are now refused
+- FTP: a data connection that could not be accepted in passive mode
+  left the client waiting, as did an error or hangup on a connection
+- FTP: repeated `LIST`, `RETR`, or `STOR` did not free the previous
+  listing, or close the previous file
+- FTP: `MLST` now always replies on the control connection, in full
+  also for a long file name, and with the `perm` fact of the user the
+  files are served as
+- TFTP: the file name in the log of DATA packets was wrong
+- uftpd in the foreground, `-n`, took the script that started it down
+  with it on `SIGTERM`
+- TFTP sessions never saw `SIGTERM`, so uftpd could take three minutes
+  to exit
 
 
 [v2.17][] - 2026-09-09
@@ -605,6 +631,7 @@ First official uftpd release! :-)
 
 
 [UNRELEASED]:    https://github.com/troglobit/uftpd/compare/v2.17...HEAD
+[v2.18]:         https://github.com/troglobit/uftpd/compare/v2.17...v2.18
 [v2.17]:         https://github.com/troglobit/uftpd/compare/v2.16...v2.17
 [v2.16]:         https://github.com/troglobit/uftpd/compare/v2.15...v2.16
 [v2.15]:         https://github.com/troglobit/uftpd/compare/v2.14...v2.15

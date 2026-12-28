@@ -1,6 +1,19 @@
-uftpd (2.18~dev) stable; urgency=medium
+uftpd (2.18) stable; urgency=medium
 
-  * Verified with libuEv v3.0, no changes needed
+  * Serve files as the ftp user also when started as root with a PATH,
+    fall back to nobody when there is no ftp user
+  * Fix check for writable FTP root, it never refused a session
+  * End the session when dropping privileges fails
+  * Drop privileges with setgid() and setuid(), for good
+  * FTP: only accept PORT and EPRT for the client's own address, and
+    unprivileged ports
+  * FTP: only accept the passive mode data connection from the client,
+    new option pasv_promiscuous turns this off
+  * Fix check of paths against the FTP root when running without chroot
+  * FTP: fix set_nonblock(), connections were blocking, and handle
+    short sends
+  * FTP: reply 425 when the passive mode data connection cannot be
+    accepted, and to transfers without a PORT or PASV first
   * Give sessions three seconds to exit when uftpd does, then kill them
   * Signal each session on exit, not the whole process group, which
     could include the script that started uftpd
@@ -8,8 +21,15 @@ uftpd (2.18~dev) stable; urgency=medium
     for a session with a client that had stopped responding
   * Do not block SIGINT, SIGHUP, and SIGQUIT in sessions
   * FTP: recognize error and hangup on a connection
+  * FTP: free the previous listing, and close the previous file, when
+    LIST, RETR, or STOR is repeated
+  * FTP: fix length of the rest of a reply after a short send
+  * FTP: always reply to MLST on the control connection, and in full
+    for a long file name
+  * TFTP: fix file name in the log of DATA packets
+  * Verified with libuEv v3.0, no changes needed
 
- -- Joachim Wiberg <troglobit@gmail.com>  Thu, 31 Dec 2026 12:00:00 +0100
+ -- Joachim Wiberg <troglobit@gmail.com>  Mon, 28 Dec 2026 12:00:00 +0100
 
 uftpd (2.17) stable; urgency=medium
 

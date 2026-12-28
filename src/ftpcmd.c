@@ -455,9 +455,32 @@ static void handle_CDUP(ctrl_t *ctrl, char *path)
 	handle_CWD(ctrl, "..");
 }
 
+/*
+ * The data connection goes back to the client, the address of the
+ * control connection, and to an unprivileged port.
+ */
+static int data_addr_ok(ctrl_t *ctrl, sa_family_t family, void *addr, int port)
+{
+	struct sockaddr_in6 *sin6 = (struct sockaddr_in6 *)&ctrl->client_sa;
+	struct sockaddr_in  *sin  = (struct sockaddr_in  *)&ctrl->client_sa;
+
+	if (port < IPPORT_RESERVED || port > 65535)
+		return 0;
+
+	if (ctrl->client_sa.ss_family == AF_INET)
+		return family == AF_INET && !memcmp(addr, &sin->sin_addr, sizeof(sin->sin_addr));
+
+	if (family == AF_INET6)
+		return !memcmp(addr, &sin6->sin6_addr, sizeof(sin6->sin6_addr));
+
+	/* IPv4 client on an IPv6 socket, as inetd may hand us */
+	return IN6_IS_ADDR_V4MAPPED(&sin6->sin6_addr) &&
+		!memcmp(addr, &sin6->sin6_addr.s6_addr[12], sizeof(struct in_addr));
+}
+
 static void handle_PORT(ctrl_t *ctrl, char *str)
 {
-	int a, b, c, d, e, f;
+	int a, b, c, d, e, f, port;
 	char addr[INET_ADDRSTRLEN];
 	struct sockaddr_in sin;
 
@@ -473,7 +496,10 @@ static void handle_PORT(ctrl_t *ctrl, char *str)
         }
 
 	/* Convert PORT command's argument to IP address + port */
-	sscanf(str, "%d,%d,%d,%d,%d,%d", &a, &b, &c, &d, &e, &f);
+	if (sscanf(str, "%d,%d,%d,%d,%d,%d", &a, &b, &c, &d, &e, &f) != 6) {
+		send_msg(ctrl->sd, "500 Illegal PORT command.\r\n");
+		return;
+	}
 	snprintf(addr, sizeof(addr), "%d.%d.%d.%d", a, b, c, d);
 
 	/* Check IPv4 address using inet_aton(), throw away converted result */
@@ -483,8 +509,15 @@ static void handle_PORT(ctrl_t *ctrl, char *str)
 		return;
 	}
 
+	port = e * 256 + f;
+	if (!data_addr_ok(ctrl, AF_INET, &sin.sin_addr, port)) {
+		LOG("%s: PORT %s refused, not the client or a privileged port", ctrl->clientaddr, str);
+		send_msg(ctrl->sd, "500 Illegal PORT command.\r\n");
+		return;
+	}
+
 	strlcpy(ctrl->data_address, addr, sizeof(ctrl->data_address));
-	ctrl->data_port   = e * 256 + f;
+	ctrl->data_port   = port;
 	ctrl->data_family = AF_INET;
 
 	DBG("Client PORT command accepted for %s:%d", ctrl->data_address, ctrl->data_port);
@@ -501,6 +534,7 @@ static void handle_EPRT(ctrl_t *ctrl, char *str)
 	char *proto, *addr, *port, *sp;
 	sa_family_t family;
 	inet_addr_t sa;
+	void *ip;
 
 	if (ctrl->data_sd > 0) {
 		uev_io_stop(&ctrl->data_watcher);
@@ -538,9 +572,18 @@ static void handle_EPRT(ctrl_t *ctrl, char *str)
 
 	/* Validate the address before accepting it */
 	memset(&sa, 0, sizeof(sa));
-	if (inet_pton(family, addr, family == AF_INET6
-		      ? (void *)&((struct sockaddr_in6 *)&sa)->sin6_addr
-		      : (void *)&((struct sockaddr_in *)&sa)->sin_addr) != 1) {
+	if (family == AF_INET6)
+		ip = &((struct sockaddr_in6 *)&sa)->sin6_addr;
+	else
+		ip = &((struct sockaddr_in *)&sa)->sin_addr;
+
+	if (inet_pton(family, addr, ip) != 1) {
+		send_msg(ctrl->sd, "501 Illegal EPRT command.\r\n");
+		return;
+	}
+
+	if (!data_addr_ok(ctrl, family, ip, atoi(port))) {
+		LOG("%s: EPRT %s refused, not the client or a privileged port", ctrl->clientaddr, str);
 		send_msg(ctrl->sd, "501 Illegal EPRT command.\r\n");
 		return;
 	}

@@ -69,7 +69,7 @@ static int send_msg(int sd, char *msg)
 		goto err;
 
 	while (n < l) {
-		int result = send(sd, msg + n, l, 0);
+		int result = send(sd, msg + n, l - n, 0);
 
 		if (result < 0) {
 			ERR(errno, "Failed sending message to client");

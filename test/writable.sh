@@ -4,6 +4,10 @@
 # otherwise with '-o writable'.  The check is done after the chroot, so
 # the root is / by then.
 #
+# The same when it cannot drop privileges at all.  Here the ftp user
+# gets a UID that is not mapped in the user namespace of the test, so
+# changing to it fails.
+#
 # The ftp user comes from a passwd file of our own, bind mounted in the
 # mount namespace of the test.
 
@@ -22,10 +26,10 @@ cp "$DIR/testfile.txt" "$DIR/rw/"
 start()
 {
 	grep -v '^ftp:' "$DIR/ro/passwd" > "$DIR/passwd"
-	echo "ftp:x:1:1::$1:/bin/false" >> "$DIR/passwd"
+	echo "ftp:x:$1:1::$2:/bin/false" >> "$DIR/passwd"
 	mount --bind "$DIR/passwd" /etc/passwd || SKIP "Cannot replace /etc/passwd."
 
-	shift
+	shift 2
 	"${bindir}/uftpd" -n "$@" >>"$DIR/log2" 2>&1 &
 	echo $! >> "$DIR/PIDs"
 
@@ -47,9 +51,10 @@ greeting()
 	PY
 }
 
-start "$DIR/ro" -o ftp=2121,tftp=0
-start "$DIR/rw" -o ftp=2122,tftp=0
-start "$DIR/rw" -o ftp=2123,tftp=0,writable
+start 1 "$DIR/ro" -o ftp=2121,tftp=0
+start 1 "$DIR/rw" -o ftp=2122,tftp=0
+start 1 "$DIR/rw" -o ftp=2123,tftp=0,writable
+start 100000 "$DIR/ro" -o ftp=2124,tftp=0
 
 print "Session in an FTP root the ftp user cannot write to ..."
 rsp=$(greeting 2121)
@@ -65,5 +70,10 @@ print "Session in a writable FTP root, with -o writable ..."
 rsp=$(greeting 2123)
 echo "  $rsp"
 [ "${rsp%% *}" = "220" ] || FAIL "Expected a session"
+
+print "Session when dropping privileges fails ..."
+rsp=$(greeting 2124)
+echo "  $rsp"
+[ -z "$rsp" ] || FAIL "Expected no session"
 
 OK

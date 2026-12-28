@@ -235,17 +235,14 @@ static int open_data_connection(ctrl_t *ctrl)
 	if (ctrl->data_listen_sd > 0) {
 		const int const_int_1 = 1;
 		char client_ip[INET_ADDRSTR_LEN];
-		int retries = 3;
 		void *ip;
 
-	retry:
 		len = sizeof(sin);
 		ctrl->data_sd = accept(ctrl->data_listen_sd, (struct sockaddr *)&sin, &len);
 		if (-1 == ctrl->data_sd) {
-			if (EAGAIN == errno && --retries) {
-				sleep(1);
-				goto retry;
-			}
+			/* It went away again, keep waiting for the client */
+			if (again() || ECONNABORTED == errno)
+				return 1;
 
 			ERR(errno, "Failed accepting connection from client");
 			return -1;
@@ -1035,21 +1032,24 @@ static void do_pasv_connection(uev_t *w, void *arg, int events)
 
 	if (events & (UEV_ERROR | UEV_HUP)) {
 		DBG("error on data_listen_sd ...");
+		rc = -1;
+	} else {
+		DBG("Event on data_listen_sd ...");
+		uev_io_stop(&ctrl->data_watcher);
+		rc = open_data_connection(ctrl);
+		if (rc > 0) {
+			/* Not the client, or it went away, keep waiting */
+			uev_io_start(&ctrl->data_watcher);
+			return;
+		}
+	}
+
+	if (rc) {
 		if (ctrl->pending != PENDING_NONE)
 			send_msg(ctrl->sd, "425 TCP connection cannot be established.\r\n");
 		do_abort(ctrl);
 		return;
 	}
-	DBG("Event on data_listen_sd ...");
-	uev_io_stop(&ctrl->data_watcher);
-	rc = open_data_connection(ctrl);
-	if (rc > 0) {
-		/* Someone else, keep waiting for the client */
-		uev_io_start(&ctrl->data_watcher);
-		return;
-	}
-	if (rc)
-		return;
 
 	switch (ctrl->pending) {
 	case PENDING_STOR:

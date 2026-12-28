@@ -758,8 +758,6 @@ static void mlsd_printf(ctrl_t *ctrl, char *buf, size_t len, char *path, char *n
 	}
 
 	memset(buf, 0, len);
-	if (ctrl->d_num == -1 && ctrl->list_mode == LISTMODE_MLST)
-		strlcat(buf, " ", len);
 
 	for (int i = 0; ctrl->facts[i]; i++)
 		mlsd_fact(ctrl->facts[i], buf, len, name, perms, st);
@@ -778,8 +776,6 @@ static int list_printf(ctrl_t *ctrl, char *buf, size_t len, char *path, char *na
 
 	switch (ctrl->list_mode) {
 	case LISTMODE_MLSD:
-		/* fallthrough */
-	case LISTMODE_MLST:
 		mlsd_printf(ctrl, buf, len, path, name, &st);
 		break;
 
@@ -798,36 +794,26 @@ static int list_printf(ctrl_t *ctrl, char *buf, size_t len, char *path, char *na
 	return 0;
 }
 
-static void do_MLST(ctrl_t *ctrl)
+/* The reply goes on the control connection, no transfer is involved */
+static void do_MLST(ctrl_t *ctrl, char *file, char *path)
 {
 	char buf[512] = { 0 };
-	char cwd[PATH_MAX];
-	int sd = ctrl->sd;
-	char *path;
+	char name[PATH_MAX];
+	struct stat st;
 	int len;
 
-	if (ctrl->data_sd != -1)
-		sd = ctrl->data_sd;
-
-	len = snprintf(buf, sizeof(buf), "250- Listing %s\r\n", ctrl->file);
-	if (len < 0 || len > (int)sizeof(buf))
-		goto abort;
-
-	strlcpy(cwd, ctrl->file, sizeof(cwd));
-	path = compose_path(ctrl, cwd);
-	if (!path)
-		goto abort;
-
-	if (list_printf(ctrl, &buf[len], sizeof(buf) -  len, path, basename(ctrl->file))) {
-	abort:
-		do_abort(ctrl);
+	/* The entry is on a line of its own, after a space */
+	len = snprintf(buf, sizeof(buf), "250- Listing %s\r\n ", file);
+	if (len < 0 || len >= (int)sizeof(buf) || stat(path, &st)) {
 		send_msg(ctrl->sd, "550 No such file or directory.\r\n");
 		return;
 	}
 
+	strlcpy(name, file, sizeof(name));
+	mlsd_printf(ctrl, &buf[len], sizeof(buf) - len, path, basename(name), &st);
+
 	strlcat(buf, "250 End.\r\n", sizeof(buf));
-	send_msg(sd, buf);
-	do_abort(ctrl);
+	send_msg(ctrl->sd, buf);
 }
 
 static void do_MLSD(ctrl_t *ctrl)
@@ -869,10 +855,7 @@ static void do_LIST(uev_t *w, void *arg, int events)
 	uev_timer_set(&ctrl->timeout_watcher, INACTIVITY_TIMER, 0);
 
 	if (ctrl->d_num == -1) {
-		if (ctrl->list_mode == LISTMODE_MLST)
-			do_MLST(ctrl);
-		else
-			do_MLSD(ctrl);
+		do_MLSD(ctrl);
 		return;
 	}
 
@@ -953,7 +936,6 @@ static void list(ctrl_t *ctrl, char *arg, int mode)
 	char *path;
 	int num;
 
-	/* MLST is the exception, its reply is on the control connection */
 	if (mode != LISTMODE_MLST && no_data_connection(ctrl))
 		return;
 
@@ -995,6 +977,11 @@ static void list(ctrl_t *ctrl, char *arg, int mode)
 	if (!path) {
 		INFO("%s: %s: invalid path to %s: %m", ctrl->clientaddr, mode2op(mode), arg);
 		send_msg(ctrl->sd, "550 No such file or directory.\r\n");
+		return;
+	}
+
+	if (mode == LISTMODE_MLST) {
+		do_MLST(ctrl, arg ? arg : "", path);
 		return;
 	}
 
@@ -1110,10 +1097,7 @@ static void do_pasv_connection(uev_t *w, void *arg, int events)
 		return;
 	}
 
-	if (ctrl->pending == PENDING_LIST && ctrl->list_mode == LISTMODE_MLST)
-		send_msg(ctrl->sd, "150 Opening ASCII mode data connection for MLSD.\r\n");
-	else
-		send_msg(ctrl->sd, "150 Data connection accepted; transfer starting.\r\n");
+	send_msg(ctrl->sd, "150 Data connection accepted; transfer starting.\r\n");
 	ctrl->pending = PENDING_NONE;
 }
 
@@ -1290,13 +1274,7 @@ static void do_RETR(uev_t *w, void *arg, int events)
 static void do_PORT(ctrl_t *ctrl, pend_t pending)
 {
 	if (!ctrl->data_address[0]) {
-		/* Check if previous command was PASV */
-		if (ctrl->data_sd == -1 && ctrl->data_listen_sd == -1) {
-			if (pending == 1)
-				do_MLST(ctrl);
-			return;
-		}
-
+		/* Passive mode, the client has not connected yet */
 		ctrl->pending = pending;
 		return;
 	}
@@ -1307,8 +1285,7 @@ static void do_PORT(ctrl_t *ctrl, pend_t pending)
 		return;
 	}
 
-	if (pending != PENDING_LIST || ctrl->list_mode != LISTMODE_MLST)
-		send_msg(ctrl->sd, "150 Data connection opened; transfer starting.\r\n");
+	send_msg(ctrl->sd, "150 Data connection opened; transfer starting.\r\n");
 
 	switch (pending) {
 	case PENDING_STOR:

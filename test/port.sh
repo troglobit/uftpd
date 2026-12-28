@@ -5,7 +5,8 @@
 #
 # Without a PORT, EPRT, PASV, or EPSV there is nowhere to send the data.
 # The client is told, and a STOR does not touch the file.  MLST replies
-# on the control connection and needs none of them.
+# on the control connection and needs none of them.  After a PASV it
+# leaves the data connection for the transfer that comes next.
 
 if [ x"${srcdir}" = x ]; then
     srcdir=.
@@ -90,6 +91,23 @@ try:
 except ftplib.all_errors as e:
     rsp = str(e)
 check("MLST, no PORT or PASV", rsp.startswith("250") and "testfile.txt" in rsp)
+
+_, dport = ftplib.parse227(f.sendcmd("PASV"))
+try:
+    rsp = f.sendcmd("MLST foo")
+except ftplib.all_errors as e:
+    rsp = str(e)
+check("MLST after PASV", rsp.startswith("250") and "type=dir; foo" in rsp, rsp.splitlines()[0])
+check("MLST entry after a space", any(l.startswith(" ") and l.endswith(" foo") for l in rsp.splitlines()))
+s = socket.create_connection(("127.0.0.1", dport), timeout=5)
+try:
+    rsp = f.sendcmd("NLST")
+    data = s.makefile("rb").read()
+    rsp = f.voidresp()
+except (ftplib.all_errors, OSError) as e:
+    data, rsp = b"", str(e)
+s.close()
+check("NLST on the PASV from before MLST", b"testfile.txt" in data and rsp.startswith("226"), rsp)
 buf = io.BytesIO()
 f.retrbinary("RETR testfile.txt", buf.write)
 check("testfile.txt intact after STOR", len(buf.getvalue()) > 0)

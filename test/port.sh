@@ -2,6 +2,10 @@
 # The address in PORT and EPRT must be the client's own, the one the
 # control connection comes from, and the port an unprivileged one.
 # Anything else is refused, and active mode to the client still works.
+#
+# Without a PORT, EPRT, PASV, or EPSV there is nowhere to send the data.
+# The client is told, and a STOR does not touch the file.  MLST replies
+# on the control connection and needs none of them.
 
 if [ x"${srcdir}" = x ]; then
     srcdir=.
@@ -69,6 +73,28 @@ f.set_pasv(False)
 buf = io.BytesIO()
 f.retrbinary("RETR testfile.txt", buf.write)
 check("active mode RETR", len(buf.getvalue()) > 0)
+f.quit()
+
+f = ftplib.FTP()
+f.connect("127.0.0.1", 21, timeout=5)
+f.login()
+for cmd in ("RETR testfile.txt", "STOR testfile.txt", "STOR new.txt",
+            "LIST", "NLST foo", "MLSD foo"):
+    try:
+        rsp = f.sendcmd(cmd)
+    except ftplib.all_errors as e:
+        rsp = str(e)
+    check(cmd + ", no PORT or PASV", rsp.startswith("425"), rsp)
+try:
+    rsp = f.sendcmd("MLST testfile.txt")
+except ftplib.all_errors as e:
+    rsp = str(e)
+check("MLST, no PORT or PASV", rsp.startswith("250") and "testfile.txt" in rsp)
+buf = io.BytesIO()
+f.retrbinary("RETR testfile.txt", buf.write)
+check("testfile.txt intact after STOR", len(buf.getvalue()) > 0)
+names = f.nlst()
+check("new.txt not created by STOR", "new.txt" not in names)
 f.quit()
 
 sys.exit(fail)

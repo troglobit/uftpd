@@ -307,6 +307,20 @@ static int close_data_connection(ctrl_t *ctrl)
 	return ret;
 }
 
+/*
+ * A transfer needs a PORT, EPRT, PASV, or EPSV first, to say where
+ * the data connection goes.  Replies to the client if there was none.
+ */
+static int no_data_connection(ctrl_t *ctrl)
+{
+	if (ctrl->data_address[0] || ctrl->data_sd != -1 || ctrl->data_listen_sd != -1)
+		return 0;
+
+	send_msg(ctrl->sd, "425 Use PORT or PASV first.\r\n");
+
+	return 1;
+}
+
 static int check_user_pass(ctrl_t *ctrl)
 {
 	if (!ctrl->name[0])
@@ -939,6 +953,10 @@ static void list(ctrl_t *ctrl, char *arg, int mode)
 	char *path;
 	int num;
 
+	/* MLST is the exception, its reply is on the control connection */
+	if (mode != LISTMODE_MLST && no_data_connection(ctrl))
+		return;
+
 	if (string_valid(arg)) {
 		char *ptr, *quot;
 
@@ -1319,6 +1337,9 @@ static void handle_RETR(ctrl_t *ctrl, char *file)
 	char *path;
 	struct stat st;
 
+	if (no_data_connection(ctrl))
+		return;
+
 	path = compose_abspath(ctrl, file);
 	if (!path || stat(path, &st)) {
 		INFO("%s: RETR: invalid path to %s: %m", ctrl->clientaddr, file);
@@ -1475,6 +1496,9 @@ static void handle_STOR(ctrl_t *ctrl, char *file)
 	FILE *fp = NULL;
 	char *path;
 	int rc = 0;
+
+	if (no_data_connection(ctrl))
+		return;
 
 	path = compose_abspath(ctrl, file);
 	if (!path) {

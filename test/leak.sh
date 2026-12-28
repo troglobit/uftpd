@@ -35,6 +35,7 @@ def fds(pid):
 
 # 2000 failed LIST with a 3000 byte argument is 6 MB if each is kept
 f, pid = session()
+f.sendcmd("PASV")
 before = rss(pid)
 for _ in range(2000):
     try:

@@ -30,7 +30,7 @@ jobs:
           export MD5=$(cat coverity-latest.tar.gz.md5)
           echo "Got MD5 $MD5"
           echo "md5=${MD5}" >> $GITHUB_OUTPUT
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         id: cache
         with:
           path: coverity-latest.tar.gz
@@ -62,7 +62,7 @@ jobs:
               | sudo tee /etc/apt/apt.conf.d/99-timeout >/dev/null
           sudo apt-get -y update
           sudo apt-get -y install pkg-config libuev-dev libite-dev
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Configure
         run: |
           ./autogen.sh

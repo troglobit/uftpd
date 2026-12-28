@@ -154,7 +154,7 @@ int set_nonblock(int fd)
 	int flags;
 
 	flags = fcntl(fd, F_GETFL, 0);
-	if (!flags)
+	if (flags != -1)
 		(void)fcntl(fd, F_SETFL, flags | O_NONBLOCK);
 
 	return fd;
